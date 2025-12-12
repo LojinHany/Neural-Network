@@ -90,3 +90,37 @@ class NEURALNETWORK:
         self.cache[f"output{layersNum}"] = finalOutput
 
         return finalOutput
+    
+    def Backward(self, y, alpha):
+        m = y.shape[0]  # number of examples
+        y = y.reshape(1, m)
+        grads = {}
+        L = len(self.parameters) // 2  # number of layers
+        
+        # Output layer
+        # Δwji​=η(tj​−oj​)(oj​(1−oj​))oi​
+
+        output = self.cache[f"A{L}"] # output oj
+        error = output - y   
+        grads[f"dW{L}"] = (error @ self.cache[f"A{L-1}"].T) / m  # previous layer oi
+        grads[f"db{L}"] = np.sum(error, axis=1, keepdims=True) / m
+
+        # Hidden layer
+        # Δwji​=η ∑​wkj(δk​) (oj​(1−oj​)) oi​
+        for i in range(L - 1, 0, -1):
+            dA_prev = self.parameters[f"W{i+1}"].T @ error #summation 
+
+            if self.activationFunction == "sigmoid":
+                error = dA_prev * self.dSigmoid(self.cache[f"Z{i}"])
+            else:
+                error = dA_prev * self.dRelu(self.cache[f"Z{i}"])
+
+            grads[f"dW{i}"] = (error @ self.cache[f"A{i-1}"].T) / m # oi previpus layer output
+            grads[f"db{i}"] = np.sum(error, axis=1, keepdims=True) / m
+
+        #  update parameters 
+        for i in range(1, L + 1):
+            self.parameters[f"W{i}"] -= alpha * grads[f"dW{i}"] # weight update ->  w=w-ηΔw
+            self.parameters[f"b{i}"] -= alpha * grads[f"db{i}"] # bias update -> b=b-ηΔb
+
+        return grads
