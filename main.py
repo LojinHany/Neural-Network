@@ -72,36 +72,44 @@ class NEURALNETWORK:
     def Forward(self, x):
         self.cache = {}
 
+        # store input as "A0" for backward
+        self.cache["A0"] = x.T
         output = x.T
         layersNum = len(self.parameters) // 2
 
         for i in range(1, layersNum):
             summation = self.parameters[f"W{i}"] @ output + self.parameters[f"b{i}"]
-            self.cache[f"summation{i}"] = summation
+            self.cache[f"Z{i}"] = summation  # use Z for derivatives
             if (self.activationFunction == "sigmoid"):
                 output = self.Sigmoid(summation)
             else:
                 output = self.Relu(summation)
-            self.cache[f"output{i}"] = output
+            self.cache[f"A{i}"] = output 
 
         finalSummation = self.parameters[f"W{layersNum}"] @ output + self.parameters[f"b{layersNum}"]
         finalOutput = self.Sigmoid(finalSummation)
-        self.cache[f"summation{layersNum}"] = finalSummation
-        self.cache[f"output{layersNum}"] = finalOutput
+        self.cache[f"Z{layersNum}"] = finalSummation
+        self.cache[f"A{layersNum}"] = finalOutput
 
         return finalOutput
-    
+
+    def dSigmoid(self, Z):
+        s = self.Sigmoid(Z)
+        return s * (1 - s)   
+
+    def dRelu(self, Z):
+        return (Z > 0).astype(float)
+
     def Backward(self, y, alpha):
         m = y.shape[0]  # number of examples
         y = y.reshape(1, m)
         grads = {}
         L = len(self.parameters) // 2  # number of layers
-        
+
         # Output layer
         # Δwji​=η(tj​−oj​)(oj​(1−oj​))oi​
-
         output = self.cache[f"A{L}"] # output oj
-        error = output - y   
+        error = output - y
         grads[f"dW{L}"] = (error @ self.cache[f"A{L-1}"].T) / m  # previous layer oi
         grads[f"db{L}"] = np.sum(error, axis=1, keepdims=True) / m
 
@@ -115,7 +123,7 @@ class NEURALNETWORK:
             else:
                 error = dA_prev * self.dRelu(self.cache[f"Z{i}"])
 
-            grads[f"dW{i}"] = (error @ self.cache[f"A{i-1}"].T) / m # oi previpus layer output
+            grads[f"dW{i}"] = (error @ self.cache[f"A{i-1}"].T) / m # oi previous layer output
             grads[f"db{i}"] = np.sum(error, axis=1, keepdims=True) / m
 
         #  update parameters 
@@ -124,9 +132,8 @@ class NEURALNETWORK:
             self.parameters[f"b{i}"] -= alpha * grads[f"db{i}"] # bias update -> b=b-ηΔb
 
         return grads
-    
+
     def Loss(self, y, y_pred):
-        
         m = y.shape[0]
         y = y.reshape(1, m)
 
@@ -137,9 +144,8 @@ class NEURALNETWORK:
         )
 
         return loss
-    
-    def predict(self, X, threshold=0.5):   
-        y_pred = self.Forward(X)          # shape (1, m)
+
+    def predict(self, X, threshold=0.5):
+        y_pred = self.Forward(X)  # shape (1, m)
         predictions = (y_pred >= threshold).astype(int)
         return predictions.flatten()
-
