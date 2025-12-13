@@ -124,3 +124,22 @@ class NEURALNETWORK:
             self.parameters[f"b{i}"] -= alpha * grads[f"db{i}"] # bias update -> b=b-ηΔb
 
         return grads
+    
+    def Loss(self, y, y_pred):
+        
+        m = y.shape[0]
+        y = y.reshape(1, m)
+
+        eps = 1e-8  # to avoid log(0)
+        loss = -np.mean(
+            y * np.log(y_pred + eps) +
+            (1 - y) * np.log(1 - y_pred + eps)
+        )
+
+        return loss
+    
+    def predict(self, X, threshold=0.5):   
+        y_pred = self.Forward(X)          # shape (1, m)
+        predictions = (y_pred >= threshold).astype(int)
+        return predictions.flatten()
+
